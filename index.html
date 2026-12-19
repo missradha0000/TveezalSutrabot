@@ -1,0 +1,2073 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Tveezal Sutra — Image Studio</title>
+    <meta
+      name="description"
+      content="100% private, client-side Telegram Mini App for fast AI background removal, exact KB/MB image compression, and multi-format conversion."
+    />
+    <meta property="og:title" content="Tveezal Sutra — Image Studio" />
+    <meta
+      property="og:description"
+      content="100% private, client-side Telegram Mini App for fast AI background removal, exact KB/MB image compression, and multi-format conversion."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#ffffff" />
+
+    <!-- Official Telegram WebApp SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+    <!-- Fonts: Plus Jakarta Sans (Display), DM Sans (Body), JetBrains Mono (Numbers) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              display: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+              sans: ['"DM Sans"', 'system-ui', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+            },
+          },
+        },
+      };
+    </script>
+
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background-color: #ffe047;
+        color: #0a0a0a;
+        font-family: 'DM Sans', system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -webkit-tap-highlight-color: transparent;
+        overflow-x: hidden;
+      }
+
+      /* Checkerboard background for transparent PNG preview */
+      .checkerboard-bg {
+        background-color: #f8fafc;
+        background-image:
+          linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+          linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+          linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+          linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+        background-size: 16px 16px;
+        background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      }
+
+      /* Infinite Auto-Scrolling Banner Marquee */
+      @keyframes ts-marquee {
+        0% {
+          transform: translate3d(0, 0, 0);
+        }
+        100% {
+          transform: translate3d(-50%, 0, 0);
+        }
+      }
+
+      .marquee-track {
+        display: flex;
+        width: max-content;
+        animation: ts-marquee 45s linear infinite;
+        will-change: transform;
+      }
+
+      .marquee-wrapper:hover .marquee-track,
+      .marquee-wrapper:focus-within .marquee-track,
+      .marquee-wrapper.is-paused .marquee-track {
+        animation-play-state: paused;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .marquee-track {
+          animation: none;
+        }
+        .marquee-wrapper {
+          overflow-x: auto;
+        }
+      }
+
+      .pb-safe {
+        padding-bottom: max(1rem, env(safe-area-inset-bottom));
+      }
+
+      /* Remove number input spinners cleanly on mobile & desktop */
+      input[type='number']::-webkit-inner-spin-button,
+      input[type='number']::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+      }
+      input[type='number'] {
+        -moz-appearance: textfield;
+      }
+    </style>
+  </head>
+
+  <body class="bg-[#ffe047] text-[#0a0a0a] selection:bg-[#0a0a0a] selection:text-[#ffe047]">
+    <div class="min-h-screen flex flex-col w-full overflow-x-hidden">
+      <!-- Clean White Top Header Bar (matching reference style) -->
+      <header class="sticky top-0 z-30 w-full bg-white border-b border-black/10">
+        <div
+          class="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3"
+        >
+          <a
+            href="#top"
+            class="font-display font-extrabold text-lg sm:text-xl tracking-tight whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black rounded-md px-1"
+          >
+            <span class="text-[#0a0a0a]">Tveezal</span>
+            <span class="text-[#d99b00]">Sutra</span>
+          </a>
+
+          <div class="flex items-center gap-2.5 text-[11px] sm:text-xs font-medium text-neutral-600 whitespace-nowrap shrink-0">
+            <span id="quota-status-text" class="font-mono tabular-nums font-semibold text-[#0a0a0a]">
+              2 free left
+            </span>
+            <span aria-hidden="true" class="text-neutral-300">&middot;</span>
+            <span>100% Client-Side</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Hero & Studio Card -->
+      <main id="top" class="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-7 sm:pt-10 pb-6">
+        <!-- Hero Heading -->
+        <div class="text-center max-w-xl mx-auto mb-6 sm:mb-7">
+          <p
+            id="tg-user-greeting"
+            class="hidden text-xs font-semibold text-neutral-800 mb-1.5"
+          ></p>
+          <h1
+            class="font-display font-extrabold text-2xl sm:text-4xl text-[#0a0a0a] tracking-tight leading-tight text-balance"
+          >
+            Smart Image Studio
+          </h1>
+          <p class="text-sm sm:text-base text-neutral-800 mt-2">
+            Remove backgrounds, compress to exact KB/MB size, and convert formats—right in your browser or Telegram.
+          </p>
+        </div>
+
+        <!-- Hidden File Input -->
+        <input
+          type="file"
+          id="file-input"
+          accept="image/*"
+          class="sr-only"
+          aria-label="Upload photo"
+        />
+
+        <!-- White Main Uploading & Studio Box (matching reference card geometry) -->
+        <section
+          aria-label="Image studio workspace"
+          class="w-full max-w-xl mx-auto bg-white rounded-[28px] p-5 sm:p-8 shadow-xl shadow-black/10 border border-black/5 space-y-5"
+        >
+          <!-- 3 Tool Tabs: Always visible ABOVE upload box (before & after upload) -->
+          <div
+            role="tablist"
+            aria-label="Image tools"
+            class="grid grid-cols-3 gap-1.5 p-1.5 bg-neutral-100 rounded-xl"
+          >
+            <button
+              type="button"
+              role="tab"
+              id="tab-bg"
+              aria-selected="true"
+              aria-controls="panel-bg"
+              data-tool="bg"
+              class="tool-tab min-h-[44px] px-2 rounded-lg text-xs sm:text-sm font-bold bg-[#ffe047] text-[#0a0a0a] shadow-sm transition-colors whitespace-nowrap truncate"
+            >
+              BG Remover
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-compress"
+              aria-selected="false"
+              aria-controls="panel-compress"
+              data-tool="compress"
+              class="tool-tab min-h-[44px] px-2 rounded-lg text-xs sm:text-sm font-semibold text-neutral-600 hover:text-[#0a0a0a] transition-colors whitespace-nowrap truncate"
+            >
+              Compressor
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-convert"
+              aria-selected="false"
+              aria-controls="panel-convert"
+              data-tool="convert"
+              class="tool-tab min-h-[44px] px-2 rounded-lg text-xs sm:text-sm font-semibold text-neutral-600 hover:text-[#0a0a0a] transition-colors whitespace-nowrap truncate"
+            >
+              Converter
+            </button>
+          </div>
+
+          <!-- EMPTY STATE: Clean Upload Box matching screenshot -->
+          <div
+            id="dropzone"
+            role="button"
+            tabindex="0"
+            aria-label="Upload photo by tapping or dropping an image"
+            class="flex flex-col items-center justify-center text-center py-6 sm:py-8 px-3 rounded-2xl border-2 border-dashed border-neutral-200 hover:border-neutral-400 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
+          >
+            <div
+              class="w-14 h-14 rounded-2xl bg-[#fef08a] text-[#0a0a0a] flex items-center justify-center mb-4 shadow-sm"
+              aria-hidden="true"
+            >
+              <svg
+                width="26"
+                height="26"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+
+            <span
+              class="inline-flex items-center justify-center min-h-[46px] px-7 py-3 rounded-xl bg-[#0a0a0a] hover:bg-neutral-800 text-white font-display font-bold text-sm sm:text-base shadow-sm transition-colors"
+            >
+              Upload Photo
+            </span>
+
+            <p id="dropzone-helper" class="text-xs sm:text-sm text-neutral-600 mt-4 leading-relaxed">
+              Upload a photo to remove background cleanly &middot; PNG, JPG, WEBP, BMP
+            </p>
+          </div>
+
+          <!-- CHANNEL JOIN GATE (Shown after 2 free images until https://t.me/emotch is joined) -->
+          <div
+            id="channel-gate"
+            class="hidden flex flex-col items-center text-center py-5 sm:py-7 px-3 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-4"
+          >
+            <div
+              class="w-14 h-14 rounded-2xl bg-[#fef08a] text-[#0a0a0a] flex items-center justify-center shadow-sm"
+              aria-hidden="true"
+            >
+              <svg
+                width="26"
+                height="26"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M22 2L11 13" />
+                <path d="M22 2l-7 20-4-9-9-4 20-7z" />
+              </svg>
+            </div>
+
+            <div class="max-w-sm space-y-1.5">
+              <h2 class="font-display font-extrabold text-lg sm:text-xl text-[#0a0a0a]">
+                2 Free Images Used
+              </h2>
+              <p class="text-xs sm:text-sm text-neutral-600 leading-relaxed">
+                Join our official Telegram channel <span class="font-bold text-[#0a0a0a]">@emotch</span> to unlock unlimited free image editing, compression, and conversion.
+              </p>
+            </div>
+
+            <div class="w-full max-w-xs space-y-2.5 pt-1">
+              <a
+                id="join-channel-link"
+                href="https://t.me/emotch"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#ffe047] hover:bg-[#facc15] text-[#0a0a0a] font-display font-extrabold text-sm shadow-sm transition-colors flex items-center justify-center gap-2"
+              >
+                <span>Join @emotch Channel</span>
+                <span aria-hidden="true">&rarr;</span>
+              </a>
+
+              <button
+                type="button"
+                id="verify-join-btn"
+                class="w-full min-h-[46px] px-5 py-2.5 rounded-xl bg-[#0a0a0a] hover:bg-neutral-800 text-white font-display font-bold text-sm transition-colors"
+              >
+                I've Joined &mdash; Unlock Now
+              </button>
+
+              <p id="gate-hint" class="hidden text-xs font-medium text-rose-700 pt-0.5">
+                Tap "Join @emotch Channel" above first, then confirm here.
+              </p>
+            </div>
+          </div>
+
+          <!-- POPULATED STATE: Preview + Active Tool Panel -->
+          <div id="studio-active" class="hidden space-y-5">
+            <!-- Top Row: File Meta & Replace/Clear -->
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-neutral-100">
+              <div class="min-w-0">
+                <p
+                  id="file-name-label"
+                  class="font-display font-bold text-sm text-[#0a0a0a] truncate"
+                >
+                  photo.jpg
+                </p>
+                <p class="text-xs text-neutral-500 font-mono tabular-nums mt-0.5">
+                  <span id="file-dims-label">0 &times; 0 px</span>
+                  <span aria-hidden="true"> &middot; </span>
+                  <span id="file-size-label" class="font-semibold text-neutral-800">0 KB</span>
+                </p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  id="change-image-btn"
+                  class="min-h-[40px] px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold text-[#0a0a0a] transition-colors whitespace-nowrap"
+                >
+                  Change
+                </button>
+                <button
+                  type="button"
+                  id="clear-image-btn"
+                  aria-label="Remove image"
+                  class="min-h-[40px] min-w-[40px] rounded-xl bg-neutral-100 hover:bg-rose-50 hover:text-rose-700 text-neutral-600 flex items-center justify-center transition-colors"
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M18 6L6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Before / After Toggle (only visible when result exists) -->
+            <div
+              id="preview-mode-bar"
+              class="hidden items-center gap-1.5 p-1 bg-neutral-100 rounded-xl"
+            >
+              <button
+                type="button"
+                id="view-result-btn"
+                class="flex-1 min-h-[38px] rounded-lg text-xs font-bold bg-[#0a0a0a] text-white transition-colors whitespace-nowrap"
+              >
+                Processed Result
+              </button>
+              <button
+                type="button"
+                id="view-original-btn"
+                class="flex-1 min-h-[38px] rounded-lg text-xs font-semibold text-neutral-600 hover:text-[#0a0a0a] transition-colors whitespace-nowrap"
+              >
+                Original
+              </button>
+            </div>
+
+            <!-- Crisp Image Preview -->
+            <div
+              class="w-full rounded-2xl overflow-hidden border border-neutral-200 checkerboard-bg flex items-center justify-center min-h-[180px] max-h-[280px]"
+            >
+              <img
+                id="preview-img"
+                src=""
+                alt="Image preview"
+                class="max-w-full max-h-[276px] w-auto h-auto object-contain block"
+              />
+            </div>
+
+            <!-- ===============================================================
+                 TOOL 1: AI Background Remover (Fast + Best Quality + Edge Clean)
+                 =============================================================== -->
+            <div id="panel-bg" role="tabpanel" aria-labelledby="tab-bg" class="space-y-3.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-display font-bold text-sm sm:text-base text-[#0a0a0a]">
+                    AI Background Remover
+                  </h2>
+                  <p class="text-xs text-neutral-500">
+                    Clean edges &amp; color-halo removal &middot; PNG
+                  </p>
+                </div>
+
+                <!-- Speed / Quality Toggle -->
+                <div class="inline-flex items-center p-1 bg-neutral-100 rounded-xl shrink-0">
+                  <button
+                    type="button"
+                    data-bg-mode="quality"
+                    class="bg-mode-btn min-h-[34px] px-2.5 rounded-lg text-xs font-bold bg-[#0a0a0a] text-white transition-colors whitespace-nowrap"
+                  >
+                    Best Quality
+                  </button>
+                  <button
+                    type="button"
+                    data-bg-mode="fast"
+                    class="bg-mode-btn min-h-[34px] px-2.5 rounded-lg text-xs font-semibold text-neutral-600 hover:text-[#0a0a0a] transition-colors whitespace-nowrap"
+                  >
+                    Turbo Fast
+                  </button>
+                </div>
+              </div>
+
+              <!-- Progress Bar -->
+              <div
+                id="bg-progress-box"
+                class="hidden rounded-xl bg-neutral-50 border border-neutral-200 p-3 space-y-2"
+              >
+                <div class="flex items-center justify-between text-xs">
+                  <span id="bg-status-text" class="font-medium text-neutral-700">
+                    Preparing AI model...
+                  </span>
+                  <span
+                    id="bg-progress-pct"
+                    class="font-mono tabular-nums font-bold text-[#0a0a0a]"
+                  >
+                    0%
+                  </span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-neutral-200 overflow-hidden">
+                  <div
+                    id="bg-progress-bar"
+                    class="h-full bg-[#0a0a0a] transition-all duration-150"
+                    style="width: 0%"
+                  ></div>
+                </div>
+              </div>
+
+              <!-- Error Box -->
+              <div
+                id="bg-error-box"
+                class="hidden rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800"
+              ></div>
+
+              <!-- Action + Result Row -->
+              <button
+                type="button"
+                id="run-bg-btn"
+                class="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#0a0a0a] hover:bg-neutral-800 text-white font-display font-bold text-sm transition-colors flex items-center justify-center gap-2"
+              >
+                <span id="run-bg-btn-label">Remove Background</span>
+              </button>
+
+              <!-- Download Bar for BG Remover -->
+              <div
+                id="bg-download-row"
+                class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-neutral-50 border border-neutral-200 p-3"
+              >
+                <div class="text-xs">
+                  <span class="text-neutral-500">PNG Ready: </span>
+                  <span
+                    id="bg-output-size"
+                    class="font-mono tabular-nums font-bold text-[#0a0a0a]"
+                  >
+                    0 KB
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  id="bg-download-btn"
+                  class="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#ffe047] hover:bg-[#facc15] text-[#0a0a0a] font-display font-bold text-sm transition-colors whitespace-nowrap"
+                >
+                  Download PNG
+                </button>
+              </div>
+            </div>
+
+            <!-- ===============================================================
+                 TOOL 2: Simple Exact-Size Compressor Box
+                 (1. Target Size Input, 2. KB/MB Select, 3. Original vs Output + Download, 4. 5 Formats)
+                 =============================================================== -->
+            <div
+              id="panel-compress"
+              role="tabpanel"
+              aria-labelledby="tab-compress"
+              class="hidden space-y-4"
+            >
+              <!-- Simple Box: Target Size + Unit (KB / MB) -->
+              <div class="rounded-2xl bg-neutral-50 border border-neutral-200 p-3.5 sm:p-4 space-y-3.5">
+                <div>
+                  <label
+                    for="target-size-input"
+                    class="block text-xs font-semibold text-neutral-700 mb-1.5"
+                  >
+                    Target File Size
+                  </label>
+                  <div class="grid grid-cols-12 gap-2">
+                    <!-- 1. Input box for desired size -->
+                    <input
+                      type="number"
+                      id="target-size-input"
+                      inputmode="decimal"
+                      min="1"
+                      step="any"
+                      value="200"
+                      placeholder="e.g. 200"
+                      class="col-span-7 min-h-[46px] px-3.5 rounded-xl bg-white border border-neutral-300 text-sm sm:text-base font-mono tabular-nums font-bold text-[#0a0a0a] focus:outline-none focus:ring-2 focus:ring-black"
+                    />
+                    <!-- 2. Select box for KB or MB -->
+                    <select
+                      id="target-unit-select"
+                      aria-label="Select KB or MB"
+                      class="col-span-5 min-h-[46px] px-3 rounded-xl bg-white border border-neutral-300 text-sm font-display font-bold text-[#0a0a0a] focus:outline-none focus:ring-2 focus:ring-black cursor-pointer"
+                    >
+                      <option value="KB" selected>KB</option>
+                      <option value="MB">MB</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- 4. Five Download Formats -->
+                <div>
+                  <div class="text-xs font-semibold text-neutral-700 mb-1.5">
+                    Download Format
+                  </div>
+                  <div class="grid grid-cols-5 gap-1.5">
+                    <button
+                      type="button"
+                      data-comp-fmt="jpg"
+                      class="comp-fmt-btn min-h-[42px] rounded-xl bg-[#0a0a0a] text-white text-xs font-display font-bold transition-colors"
+                    >
+                      JPG
+                    </button>
+                    <button
+                      type="button"
+                      data-comp-fmt="webp"
+                      class="comp-fmt-btn min-h-[42px] rounded-xl bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100 text-xs font-display font-semibold transition-colors"
+                    >
+                      WEBP
+                    </button>
+                    <button
+                      type="button"
+                      data-comp-fmt="png"
+                      class="comp-fmt-btn min-h-[42px] rounded-xl bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100 text-xs font-display font-semibold transition-colors"
+                    >
+                      PNG
+                    </button>
+                    <button
+                      type="button"
+                      data-comp-fmt="bmp"
+                      class="comp-fmt-btn min-h-[42px] rounded-xl bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100 text-xs font-display font-semibold transition-colors"
+                    >
+                      BMP
+                    </button>
+                    <button
+                      type="button"
+                      data-comp-fmt="ico"
+                      class="comp-fmt-btn min-h-[42px] rounded-xl bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100 text-xs font-display font-semibold transition-colors"
+                    >
+                      ICO
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 3. Side-by-side Original Size, Download Size & Download Button -->
+                <div
+                  class="pt-3 border-t border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div class="flex items-center gap-4 text-xs">
+                    <div>
+                      <div class="text-neutral-500">Original</div>
+                      <div
+                        id="comp-orig-size"
+                        class="font-mono tabular-nums font-bold text-sm text-neutral-700 mt-0.5"
+                      >
+                        0 KB
+                      </div>
+                    </div>
+                    <div class="text-neutral-300" aria-hidden="true">&rarr;</div>
+                    <div>
+                      <div class="text-neutral-500">Download Size</div>
+                      <div
+                        id="comp-new-size"
+                        class="font-mono tabular-nums font-bold text-sm text-[#0a0a0a] mt-0.5"
+                      >
+                        Calculating...
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    id="comp-download-btn"
+                    class="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#ffe047] hover:bg-[#facc15] active:scale-[0.99] text-[#0a0a0a] font-display font-extrabold text-sm shadow-sm transition-all whitespace-nowrap flex items-center justify-center gap-2"
+                  >
+                    <svg
+                      width="17"
+                      height="17"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.4"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="7 10 12 15 17 10" />
+                      <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    <span>Download</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ===============================================================
+                 TOOL 3: All-in-One Format Converter (5 Formats)
+                 =============================================================== -->
+            <div
+              id="panel-convert"
+              role="tabpanel"
+              aria-labelledby="tab-convert"
+              class="hidden space-y-4"
+            >
+              <div class="rounded-2xl bg-neutral-50 border border-neutral-200 p-3.5 sm:p-4 space-y-3.5">
+                <div>
+                  <div class="text-xs font-semibold text-neutral-700 mb-2">
+                    Choose Output Format
+                  </div>
+                  <div class="grid grid-cols-5 gap-1.5">
+                    <button
+                      type="button"
+                      data-convert-fmt="png"
+                      class="convert-fmt-btn min-h-[44px] rounded-xl bg-[#0a0a0a] text-white text-xs font-display font-bold transition-colors"
+                    >
+                      PNG
+                    </button>
+                    <button
+                      type="button"
+                      data-convert-fmt="jpg"
+                      class="convert-fmt-btn min-h-[44px] rounded-xl bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100 text-xs font-display font-semibold transition-colors"
+                    >
+                      JPG
+                    </button>
+                    <button
+                      type="button"
+                      data-convert-fmt="webp"
+                      class="convert-fmt-btn min-h-[44px] rounded-xl bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100 text-xs font-display font-semibold transition-colors"
+                    >
+                      WEBP
+                    </button>
+                    <button
+                      type="button"
+                      data-convert-fmt="bmp"
+                      class="convert-fmt-btn min-h-[44px] rounded-xl bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100 text-xs font-display font-semibold transition-colors"
+                    >
+                      BMP
+                    </button>
+                    <button
+                      type="button"
+                      data-convert-fmt="ico"
+                      class="convert-fmt-btn min-h-[44px] rounded-xl bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100 text-xs font-display font-semibold transition-colors"
+                    >
+                      ICO
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  class="pt-3 border-t border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div class="text-xs">
+                    <span id="convert-summary-label" class="text-neutral-600 font-medium">
+                      Ready as PNG
+                    </span>
+                    <span aria-hidden="true" class="text-neutral-300 mx-1.5">&middot;</span>
+                    <span
+                      id="convert-output-size"
+                      class="font-mono tabular-nums font-bold text-[#0a0a0a]"
+                    >
+                      0 KB
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    id="convert-download-btn"
+                    class="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#ffe047] hover:bg-[#facc15] active:scale-[0.99] text-[#0a0a0a] font-display font-extrabold text-sm shadow-sm transition-all whitespace-nowrap flex items-center justify-center gap-2"
+                  >
+                    <svg
+                      width="17"
+                      height="17"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.4"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="7 10 12 15 17 10" />
+                      <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    <span id="convert-download-label">Download PNG</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Subtle Community Link Below Upload Box (matching reference layout) -->
+        <div class="text-center mt-5 text-xs sm:text-sm text-[#0a0a0a]">
+          <span>100% Client-Side Processing</span>
+          <span aria-hidden="true" class="mx-1.5">&middot;</span>
+          <a href="#featured-banners" class="underline underline-offset-4 font-semibold hover:opacity-75">
+            Explore Featured Spotlights
+          </a>
+        </div>
+      </main>
+
+      <!-- Bottom Section: 10 Auto-Scrolling Clickable Banners (Matching Screenshot Card Style) -->
+      <section
+        id="featured-banners"
+        aria-label="Featured banners"
+        class="w-full pt-4 pb-5"
+      >
+        <div id="banner-marquee" class="marquee-wrapper w-full overflow-hidden py-2">
+          <div id="banner-track" class="marquee-track gap-4 px-4">
+            <!-- BANNER 1 LINK HERE -->
+            <a
+              href="#"
+              class="group relative shrink-0 w-[280px] sm:w-[330px] h-[165px] sm:h-[180px] rounded-2xl overflow-hidden shadow-lg shadow-black/15 border border-white/60 bg-gradient-to-br from-neutral-900 via-neutral-800 to-stone-900 flex flex-col justify-end p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
+            >
+              <svg class="absolute inset-0 w-full h-full opacity-30 pointer-events-none" viewBox="0 0 330 180" fill="none">
+                <circle cx="265" cy="48" r="70" fill="#fde047" fill-opacity="0.32" />
+                <rect x="215" y="28" width="90" height="90" rx="18" stroke="#ffffff" stroke-opacity="0.25" stroke-width="1.5" />
+                <path d="M242 74l14 14 26-30" stroke="#fde047" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <div class="relative z-10 flex items-end justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-base text-white truncate">Tveezal Sutra Channel</div>
+                  <div class="text-xs text-neutral-300 truncate mt-0.5">Daily updates &amp; new tools</div>
+                </div>
+                <span class="text-[#fde047] shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </span>
+              </div>
+            </a>
+
+            <!-- BANNER 2 LINK HERE -->
+            <a
+              href="#"
+              class="group relative shrink-0 w-[280px] sm:w-[330px] h-[165px] sm:h-[180px] rounded-2xl overflow-hidden shadow-lg shadow-black/15 border border-white/60 bg-gradient-to-br from-slate-900 via-zinc-900 to-emerald-950 flex flex-col justify-end p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
+            >
+              <svg class="absolute inset-0 w-full h-full opacity-35 pointer-events-none" viewBox="0 0 330 180" fill="none">
+                <rect x="200" y="20" width="98" height="98" rx="20" fill="#10b981" fill-opacity="0.22" />
+                <circle cx="249" cy="69" r="28" stroke="#fde047" stroke-width="3" />
+                <circle cx="249" cy="69" r="10" fill="#ffffff" fill-opacity="0.8" />
+              </svg>
+              <div class="relative z-10 flex items-end justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-base text-white truncate">Top Gadget Drops</div>
+                  <div class="text-xs text-neutral-300 truncate mt-0.5">Curated deals on gear &amp; audio</div>
+                </div>
+                <span class="text-[#fde047] shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </span>
+              </div>
+            </a>
+
+            <!-- BANNER 3 LINK HERE -->
+            <a
+              href="#"
+              class="group relative shrink-0 w-[280px] sm:w-[330px] h-[165px] sm:h-[180px] rounded-2xl overflow-hidden shadow-lg shadow-black/15 border border-white/60 bg-gradient-to-br from-stone-800 via-amber-950 to-neutral-900 flex flex-col justify-end p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
+            >
+              <svg class="absolute inset-0 w-full h-full opacity-35 pointer-events-none" viewBox="0 0 330 180" fill="none">
+                <rect x="205" y="24" width="90" height="60" rx="12" fill="#f59e0b" fill-opacity="0.28" />
+                <rect x="225" y="48" width="84" height="58" rx="12" stroke="#fde047" stroke-width="2" />
+              </svg>
+              <div class="relative z-10 flex items-end justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-base text-white truncate">Everyday Essentials</div>
+                  <div class="text-xs text-neutral-300 truncate mt-0.5">Handpicked offers updated daily</div>
+                </div>
+                <span class="text-[#fde047] shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </span>
+              </div>
+            </a>
+
+            <!-- BANNER 4 LINK HERE -->
+            <a
+              href="#"
+              class="group relative shrink-0 w-[280px] sm:w-[330px] h-[165px] sm:h-[180px] rounded-2xl overflow-hidden shadow-lg shadow-black/15 border border-white/60 bg-gradient-to-br from-neutral-950 via-slate-900 to-blue-950 flex flex-col justify-end p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
+            >
+              <svg class="absolute inset-0 w-full h-full opacity-35 pointer-events-none" viewBox="0 0 330 180" fill="none">
+                <path d="M210 110L250 40L295 110H210Z" stroke="#60a5fa" stroke-width="2.5" fill="#3b82f6" fill-opacity="0.2" />
+                <circle cx="272" cy="48" r="14" fill="#fde047" fill-opacity="0.85" />
+              </svg>
+              <div class="relative z-10 flex items-end justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-base text-white truncate">Sticker Pack Creator</div>
+                  <div class="text-xs text-neutral-300 truncate mt-0.5">512px transparent cutouts</div>
+                </div>
+                <span class="text-[#fde047] shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </span>
+              </div>
+            </a>
+
+            <!-- BANNER 5 LINK HERE -->
+            <a
+              href="#"
+              class="group relative shrink-0 w-[280px] sm:w-[330px] h-[165px] sm:h-[180px] rounded-2xl overflow-hidden shadow-lg shadow-black/15 border border-white/60 bg-gradient-to-br from-zinc-900 via-neutral-800 to-neutral-950 flex flex-col justify-end p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
+            >
+              <svg class="absolute inset-0 w-full h-full opacity-35 pointer-events-none" viewBox="0 0 330 180" fill="none">
+                <rect x="210" y="28" width="44" height="72" rx="10" stroke="#ffffff" stroke-opacity="0.45" stroke-width="2" />
+                <rect x="242" y="42" width="44" height="72" rx="10" fill="#fde047" fill-opacity="0.25" stroke="#fde047" stroke-width="2" />
+              </svg>
+              <div class="relative z-10 flex items-end justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-base text-white truncate">Exact-KB Form Photos</div>
+                  <div class="text-xs text-neutral-300 truncate mt-0.5">Compress IDs to 50KB–200KB</div>
+                </div>
+                <span class="text-[#fde047] shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </span>
+              </div>
+            </a>
+
+            <!-- BANNER 6 LINK HERE -->
+            <a
+              href="#"
+              class="group relative shrink-0 w-[280px] sm:w-[330px] h-[165px] sm:h-[180px] rounded-2xl overflow-hidden shadow-lg shadow-black/15 border border-white/60 bg-gradient-to-br from-slate-950 via-teal-950 to-neutral-900 flex flex-col justify-end p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
+            >
+              <svg class="absolute inset-0 w-full h-full opacity-35 pointer-events-none" viewBox="0 0 330 180" fill="none">
+                <circle cx="255" cy="65" r="38" stroke="#2dd4bf" stroke-width="2.5" stroke-dasharray="6 6" />
+                <circle cx="255" cy="65" r="18" fill="#fde047" fill-opacity="0.35" />
+              </svg>
+              <div class="relative z-10 flex items-end justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-base text-white truncate">E-Commerce Cutouts</div>
+                  <div class="text-xs text-neutral-300 truncate mt-0.5">Clean product shots in seconds</div>
+                </div>
+                <span class="text-[#fde047] shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </span>
+              </div>
+            </a>
+
+            <!-- BANNER 7 LINK HERE -->
+            <a
+              href="#"
+              class="group relative shrink-0 w-[280px] sm:w-[330px] h-[165px] sm:h-[180px] rounded-2xl overflow-hidden shadow-lg shadow-black/15 border border-white/60 bg-gradient-to-br from-neutral-900 via-stone-900 to-zinc-800 flex flex-col justify-end p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
+            >
+              <svg class="absolute inset-0 w-full h-full opacity-35 pointer-events-none" viewBox="0 0 330 180" fill="none">
+                <rect x="205" y="34" width="96" height="62" rx="14" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2" />
+                <path d="M225 65h56M253 45v40" stroke="#fde047" stroke-width="3" stroke-linecap="round" />
+              </svg>
+              <div class="relative z-10 flex items-end justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-base text-white truncate">WEBP &amp; ICO Toolkit</div>
+                  <div class="text-xs text-neutral-300 truncate mt-0.5">Web-ready icons &amp; assets</div>
+                </div>
+                <span class="text-[#fde047] shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </span>
+              </div>
+            </a>
+
+            <!-- BANNER 8 LINK HERE -->
+            <a
+              href="#"
+              class="group relative shrink-0 w-[280px] sm:w-[330px] h-[165px] sm:h-[180px] rounded-2xl overflow-hidden shadow-lg shadow-black/15 border border-white/60 bg-gradient-to-br from-slate-900 via-indigo-950 to-neutral-950 flex flex-col justify-end p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
+            >
+              <svg class="absolute inset-0 w-full h-full opacity-35 pointer-events-none" viewBox="0 0 330 180" fill="none">
+                <path d="M210 80c15-30 55-30 70 0s-55 30-70 0z" stroke="#fde047" stroke-width="2.2" />
+                <circle cx="245" cy="80" r="10" fill="#ffffff" fill-opacity="0.7" />
+              </svg>
+              <div class="relative z-10 flex items-end justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-base text-white truncate">Zero-Server Privacy</div>
+                  <div class="text-xs text-neutral-300 truncate mt-0.5">Everything stays on your phone</div>
+                </div>
+                <span class="text-[#fde047] shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </span>
+              </div>
+            </a>
+
+            <!-- BANNER 9 LINK HERE -->
+            <a
+              href="#"
+              class="group relative shrink-0 w-[280px] sm:w-[330px] h-[165px] sm:h-[180px] rounded-2xl overflow-hidden shadow-lg shadow-black/15 border border-white/60 bg-gradient-to-br from-stone-900 via-neutral-900 to-amber-950 flex flex-col justify-end p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
+            >
+              <svg class="absolute inset-0 w-full h-full opacity-35 pointer-events-none" viewBox="0 0 330 180" fill="none">
+                <rect x="216" y="30" width="76" height="76" rx="38" stroke="#fde047" stroke-width="2.5" />
+                <path d="M238 68h32" stroke="#ffffff" stroke-width="3" stroke-linecap="round" />
+              </svg>
+              <div class="relative z-10 flex items-end justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-base text-white truncate">Telegram Bot Companion</div>
+                  <div class="text-xs text-neutral-300 truncate mt-0.5">Launch studio in any chat</div>
+                </div>
+                <span class="text-[#fde047] shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </span>
+              </div>
+            </a>
+
+            <!-- BANNER 10 LINK HERE -->
+            <a
+              href="#"
+              class="group relative shrink-0 w-[280px] sm:w-[330px] h-[165px] sm:h-[180px] rounded-2xl overflow-hidden shadow-lg shadow-black/15 border border-white/60 bg-gradient-to-br from-neutral-950 via-zinc-900 to-stone-900 flex flex-col justify-end p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
+            >
+              <svg class="absolute inset-0 w-full h-full opacity-35 pointer-events-none" viewBox="0 0 330 180" fill="none">
+                <rect x="210" y="28" width="84" height="64" rx="12" fill="#fde047" fill-opacity="0.18" stroke="#fde047" stroke-width="2" />
+                <circle cx="232" cy="48" r="6" fill="#fde047" />
+                <path d="M220 82l20-18 16 14 14-12 14 16" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <div class="relative z-10 flex items-end justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-base text-white truncate">Advertise Your Brand</div>
+                  <div class="text-xs text-neutral-300 truncate mt-0.5">Feature your link in this carousel</div>
+                </div>
+                <span class="text-[#fde047] shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </span>
+              </div>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Clean Bottom Footer Bar (matching reference layout) -->
+      <footer class="mt-auto w-full border-t border-black/10 bg-[#f6d63b] pb-safe">
+        <div
+          class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4 text-xs font-display font-bold text-[#0a0a0a]"
+        >
+          <span>Tveezal Sutra</span>
+          <span class="font-sans font-medium text-neutral-800">100% Client-Side Studio</span>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module">
+      // =========================================================================
+      // 1. Official Telegram WebApp SDK
+      // =========================================================================
+      const tg = window.Telegram?.WebApp || null;
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+          tg.setHeaderColor?.('#ffffff');
+          tg.setBackgroundColor?.('#ffe047');
+          const firstName = tg.initDataUnsafe?.user?.first_name;
+          if (firstName) {
+            const greeting = document.getElementById('tg-user-greeting');
+            greeting.textContent = `Welcome, ${firstName}`;
+            greeting.classList.remove('hidden');
+          }
+        } catch (_) {}
+      }
+
+      const haptic = (type = 'light') => {
+        try {
+          if (!tg?.HapticFeedback) return;
+          if (type === 'success' || type === 'error') tg.HapticFeedback.notificationOccurred(type);
+          else tg.HapticFeedback.impactOccurred(type);
+        } catch (_) {}
+      };
+
+      // =========================================================================
+      // 2. State, Quota (2 Free Images -> Join https://t.me/emotch) & DOM Refs
+      // =========================================================================
+      const FREE_IMAGE_LIMIT = 2;
+      const CHANNEL_URL = 'https://t.me/emotch';
+      const tgUserId = tg?.initDataUnsafe?.user?.id || 'guest';
+      const GATE_STORAGE_KEY = `tveezal_sutra_gate_v1_${tgUserId}`;
+
+      function loadGateState() {
+        try {
+          const raw = localStorage.getItem(GATE_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              used: Number.isFinite(parsed.used) ? Math.max(0, parsed.used) : 0,
+              unlocked: Boolean(parsed.unlocked),
+            };
+          }
+        } catch (_) {}
+        return { used: 0, unlocked: false };
+      }
+
+      function saveGateState() {
+        try {
+          localStorage.setItem(GATE_STORAGE_KEY, JSON.stringify(gate));
+        } catch (_) {}
+      }
+
+      const gate = loadGateState();
+      let joinLinkTapped = false;
+
+      const state = {
+        file: null,
+        originalUrl: null,
+        originalImage: null,
+        currentImageCounted: false,
+        activeTab: 'bg',
+        bgMode: 'quality',
+        previewMode: 'result',
+        compFormat: 'jpg',
+        convertFormat: 'png',
+        results: { bg: null, compress: null, convert: null },
+        isRemovingBg: false,
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        quotaStatusText: $('quota-status-text'),
+        fileInput: $('file-input'),
+        dropzone: $('dropzone'),
+        dropzoneHelper: $('dropzone-helper'),
+        channelGate: $('channel-gate'),
+        joinChannelLink: $('join-channel-link'),
+        verifyJoinBtn: $('verify-join-btn'),
+        gateHint: $('gate-hint'),
+        studioActive: $('studio-active'),
+        fileNameLabel: $('file-name-label'),
+        fileDimsLabel: $('file-dims-label'),
+        fileSizeLabel: $('file-size-label'),
+        changeImageBtn: $('change-image-btn'),
+        clearImageBtn: $('clear-image-btn'),
+        previewModeBar: $('preview-mode-bar'),
+        viewResultBtn: $('view-result-btn'),
+        viewOriginalBtn: $('view-original-btn'),
+        previewImg: $('preview-img'),
+        tabs: document.querySelectorAll('.tool-tab'),
+        panels: { bg: $('panel-bg'), compress: $('panel-compress'), convert: $('panel-convert') },
+        bgModeBtns: document.querySelectorAll('.bg-mode-btn'),
+        runBgBtn: $('run-bg-btn'),
+        runBgBtnLabel: $('run-bg-btn-label'),
+        bgProgressBox: $('bg-progress-box'),
+        bgStatusText: $('bg-status-text'),
+        bgProgressPct: $('bg-progress-pct'),
+        bgProgressBar: $('bg-progress-bar'),
+        bgErrorBox: $('bg-error-box'),
+        bgDownloadRow: $('bg-download-row'),
+        bgOutputSize: $('bg-output-size'),
+        bgDownloadBtn: $('bg-download-btn'),
+        targetSizeInput: $('target-size-input'),
+        targetUnitSelect: $('target-unit-select'),
+        compFmtBtns: document.querySelectorAll('.comp-fmt-btn'),
+        compOrigSize: $('comp-orig-size'),
+        compNewSize: $('comp-new-size'),
+        compDownloadBtn: $('comp-download-btn'),
+        convertFmtBtns: document.querySelectorAll('.convert-fmt-btn'),
+        convertSummaryLabel: $('convert-summary-label'),
+        convertOutputSize: $('convert-output-size'),
+        convertDownloadBtn: $('convert-download-btn'),
+        convertDownloadLabel: $('convert-download-label'),
+        bannerMarquee: $('banner-marquee'),
+        bannerTrack: $('banner-track'),
+      };
+
+      // =========================================================================
+      // 3. Dedicated Background Web Worker (OffscreenCanvas + Edge Cleanup + BMP/ICO)
+      // =========================================================================
+      const WORKER_SOURCE = `
+        const hasOffscreen = typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap !== 'undefined';
+
+        function encodeBmpBuffer(rgba, width, height) {
+          const rowBytes = width * 3;
+          const padding = (4 - (rowBytes % 4)) % 4;
+          const pixelArraySize = (rowBytes + padding) * height;
+          const fileSize = 54 + pixelArraySize;
+          const buffer = new ArrayBuffer(fileSize);
+          const view = new DataView(buffer);
+
+          view.setUint8(0, 0x42); view.setUint8(1, 0x4d);
+          view.setUint32(2, fileSize, true);
+          view.setUint32(10, 54, true);
+          view.setUint32(14, 40, true);
+          view.setInt32(18, width, true);
+          view.setInt32(22, height, true);
+          view.setUint16(26, 1, true);
+          view.setUint16(28, 24, true);
+          view.setUint32(34, pixelArraySize, true);
+          view.setInt32(38, 2835, true);
+          view.setInt32(42, 2835, true);
+
+          let offset = 54;
+          for (let y = height - 1; y >= 0; y--) {
+            for (let x = 0; x < width; x++) {
+              const i = (y * width + x) * 4;
+              view.setUint8(offset++, rgba[i + 2]);
+              view.setUint8(offset++, rgba[i + 1]);
+              view.setUint8(offset++, rgba[i]);
+            }
+            for (let p = 0; p < padding; p++) view.setUint8(offset++, 0);
+          }
+          return buffer;
+        }
+
+        function buildIcoBuffer(pngBytes, size) {
+          const buf = new ArrayBuffer(22 + pngBytes.length);
+          const view = new DataView(buf);
+          view.setUint16(2, 1, true);
+          view.setUint16(4, 1, true);
+          view.setUint8(6, size >= 256 ? 0 : size);
+          view.setUint8(7, size >= 256 ? 0 : size);
+          view.setUint16(10, 1, true);
+          view.setUint16(12, 32, true);
+          view.setUint32(14, pngBytes.length, true);
+          view.setUint32(18, 22, true);
+          new Uint8Array(buf, 22).set(pngBytes);
+          return buf;
+        }
+
+        function decontaminatePixels(data, w, h) {
+          const orig = new Uint8ClampedArray(data);
+          for (let y = 0; y < h; y++) {
+            const row = y * w;
+            for (let x = 0; x < w; x++) {
+              const i = (row + x) * 4;
+              const a = orig[i + 3];
+              if (a < 26) {
+                data[i] = data[i + 1] = data[i + 2] = data[i + 3] = 0;
+                continue;
+              }
+              if (a > 240) {
+                data[i + 3] = 255;
+                continue;
+              }
+              let sr = 0, sg = 0, sb = 0, cnt = 0;
+              for (let dy = -2; dy <= 2; dy++) {
+                const ny = y + dy;
+                if (ny < 0 || ny >= h) continue;
+                for (let dx = -2; dx <= 2; dx++) {
+                  if (!dx && !dy) continue;
+                  const nx = x + dx;
+                  if (nx < 0 || nx >= w) continue;
+                  const ni = (ny * w + nx) * 4;
+                  if (orig[ni + 3] >= 232) {
+                    sr += orig[ni]; sg += orig[ni + 1]; sb += orig[ni + 2];
+                    cnt++;
+                  }
+                }
+              }
+              if (cnt > 0) {
+                data[i]     = Math.round((sr / cnt) * 0.78 + orig[i] * 0.22);
+                data[i + 1] = Math.round((sg / cnt) * 0.78 + orig[i + 1] * 0.22);
+                data[i + 2] = Math.round((sb / cnt) * 0.78 + orig[i + 2] * 0.22);
+              } else if (a < 95) {
+                data[i] = data[i + 1] = data[i + 2] = data[i + 3] = 0;
+                continue;
+              }
+              const norm = (a - 26) / (240 - 26);
+              data[i + 3] = Math.round(norm * norm * (3 - 2 * norm) * 255);
+            }
+          }
+        }
+
+        async function encodeOffscreen(bitmap, fmt, quality, scale, fixedDim) {
+          const w = fixedDim || Math.max(1, Math.round(bitmap.width * scale));
+          const h = fixedDim || Math.max(1, Math.round(bitmap.height * scale));
+          const canvas = new OffscreenCanvas(w, h);
+          const ctx = canvas.getContext('2d', { willReadFrequently: fmt === 'bmp' });
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          if (fmt === 'jpg' || fmt === 'bmp') {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+          }
+          if (fixedDim) {
+            const r = Math.min(fixedDim / bitmap.width, fixedDim / bitmap.height);
+            const dw = bitmap.width * r, dh = bitmap.height * r;
+            ctx.drawImage(bitmap, (fixedDim - dw) / 2, (fixedDim - dh) / 2, dw, dh);
+          } else {
+            ctx.drawImage(bitmap, 0, 0, w, h);
+          }
+
+          if (fmt === 'bmp') {
+            const rgba = ctx.getImageData(0, 0, w, h).data;
+            return new Blob([encodeBmpBuffer(rgba, w, h)], { type: 'image/bmp' });
+          }
+          if (fmt === 'ico') {
+            const pngBlob = await canvas.convertToBlob({ type: 'image/png' });
+            const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+            return new Blob([buildIcoBuffer(pngBytes, w)], { type: 'image/x-icon' });
+          }
+          const mime = fmt === 'jpg' ? 'image/jpeg' : fmt === 'webp' ? 'image/webp' : 'image/png';
+          return canvas.convertToBlob({ type: mime, quality });
+        }
+
+        self.onmessage = async (e) => {
+          const { id, type, payload } = e.data;
+          try {
+            if (type === 'refineCutout') {
+              if (hasOffscreen && payload.blob) {
+                const bmp = await createImageBitmap(payload.blob);
+                const canvas = new OffscreenCanvas(bmp.width, bmp.height);
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                ctx.drawImage(bmp, 0, 0);
+                bmp.close();
+                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                decontaminatePixels(imgData.data, canvas.width, canvas.height);
+                ctx.putImageData(imgData, 0, 0);
+                const outBlob = await canvas.convertToBlob({ type: 'image/png' });
+                self.postMessage({ id, ok: true, blob: outBlob });
+              } else {
+                const data = new Uint8ClampedArray(payload.buffer);
+                decontaminatePixels(data, payload.width, payload.height);
+                self.postMessage({ id, ok: true, buffer: data.buffer }, [data.buffer]);
+              }
+              return;
+            }
+
+            if (type === 'encodeBmp') {
+              const rgba = new Uint8ClampedArray(payload.buffer);
+              const bmpBuf = encodeBmpBuffer(rgba, payload.width, payload.height);
+              self.postMessage({ id, ok: true, buffer: bmpBuf }, [bmpBuf]);
+              return;
+            }
+
+            if (type === 'convert') {
+              if (!hasOffscreen) throw new Error('NO_OFFSCREEN');
+              const bmp = await createImageBitmap(payload.file);
+              const blob = await encodeOffscreen(bmp, payload.fmt, 0.92, 1, payload.fmt === 'ico' ? 256 : null);
+              bmp.close();
+              self.postMessage({ id, ok: true, blob });
+              return;
+            }
+
+            if (type === 'compress') {
+              if (!hasOffscreen) throw new Error('NO_OFFSCREEN');
+              const bmp = await createImageBitmap(payload.file);
+              const { fmt, targetBytes } = payload;
+              let bestBlob = null;
+
+              if (fmt === 'jpg' || fmt === 'webp') {
+                let scale = 1.0;
+                for (let step = 0; step < 6; step++) {
+                  let lo = 0.08, hi = 0.96, under = null, smallest = null;
+                  for (let i = 0; i < 7; i++) {
+                    const mid = (lo + hi) / 2;
+                    const b = await encodeOffscreen(bmp, fmt, mid, scale, null);
+                    if (!smallest || b.size < smallest.size) smallest = b;
+                    if (b.size <= targetBytes) { under = b; lo = mid; }
+                    else hi = mid;
+                  }
+                  if (under) { bestBlob = under; break; }
+                  bestBlob = smallest;
+                  scale *= 0.78;
+                }
+              } else if (fmt === 'ico') {
+                for (let dim = 256; dim >= 32; dim = Math.floor(dim * 0.75)) {
+                  bestBlob = await encodeOffscreen(bmp, 'ico', 1, 1, dim);
+                  if (bestBlob.size <= targetBytes) break;
+                }
+              } else {
+                const full = await encodeOffscreen(bmp, fmt, 1, 1, null);
+                if (full.size <= targetBytes) {
+                  bestBlob = full;
+                } else {
+                  let lo = 0.08, hi = 1.0, under = null, smallest = full;
+                  for (let i = 0; i < 7; i++) {
+                    const mid = (lo + hi) / 2;
+                    const b = await encodeOffscreen(bmp, fmt, 1, mid, null);
+                    if (b.size < smallest.size) smallest = b;
+                    if (b.size <= targetBytes) { under = b; lo = mid; }
+                    else hi = mid;
+                  }
+                  bestBlob = under || smallest;
+                }
+              }
+              bmp.close();
+              self.postMessage({ id, ok: true, blob: bestBlob });
+            }
+          } catch (err) {
+            self.postMessage({ id, ok: false, error: err?.message || 'Worker error' });
+          }
+        };
+      `;
+
+      let workerInstance = null;
+      let workerMsgId = 0;
+      const workerPending = new Map();
+
+      function getWorker() {
+        if (workerInstance) return workerInstance;
+        const blobUrl = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: 'application/javascript' }));
+        workerInstance = new Worker(blobUrl);
+        URL.revokeObjectURL(blobUrl);
+        workerInstance.onmessage = (e) => {
+          const { id, ok, error, ...rest } = e.data;
+          const entry = workerPending.get(id);
+          if (!entry) return;
+          workerPending.delete(id);
+          if (ok) entry.resolve(rest);
+          else entry.reject(new Error(error));
+        };
+        return workerInstance;
+      }
+
+      function runWorkerTask(type, payload, transfer = []) {
+        return new Promise((resolve, reject) => {
+          const id = ++workerMsgId;
+          workerPending.set(id, { resolve, reject });
+          getWorker().postMessage({ id, type, payload }, transfer);
+        });
+      }
+
+      // =========================================================================
+      // 4. WebGL2 GPU Resizer + Main-Thread Fallback Helpers
+      // =========================================================================
+      const formatBytes = (bytes) => {
+        if (!bytes || bytes <= 0) return '0 KB';
+        if (bytes < 1024) return `${bytes} B`;
+        const kb = bytes / 1024;
+        return kb < 1024 ? `${kb.toFixed(kb >= 100 ? 0 : 1)} KB` : `${(kb / 1024).toFixed(2)} MB`;
+      };
+
+      const getBaseName = (name) => {
+        if (!name) return 'image';
+        const dot = name.lastIndexOf('.');
+        return dot > 0 ? name.slice(0, dot) : name;
+      };
+
+      const revokeResult = (key) => {
+        if (state.results[key]?.url) URL.revokeObjectURL(state.results[key].url);
+        state.results[key] = null;
+      };
+
+      const clearAllResults = () => {
+        ['bg', 'compress', 'convert'].forEach(revokeResult);
+        els.bgDownloadRow.classList.add('hidden');
+        els.bgErrorBox.classList.add('hidden');
+        els.bgProgressBox.classList.add('hidden');
+        els.runBgBtnLabel.textContent = 'Remove Background';
+      };
+
+      const canvasToBlob = (canvas, mime, quality) =>
+        new Promise((resolve, reject) =>
+          canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Encode failed'))), mime, quality)
+        );
+
+      // WebGL GPU-accelerated image downscale (with seamless 2D canvas fallback)
+      async function gpuResizeToPngBlob(img, targetW, targetH) {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: false }) ||
+                     canvas.getContext('webgl', { alpha: true, premultipliedAlpha: false });
+          if (!gl) throw new Error('NO_WEBGL');
+
+          const vsSrc = `attribute vec2 p; varying vec2 v; void main(){ v=p*0.5+0.5; v.y=1.0-v.y; gl_Position=vec4(p,0.0,1.0); }`;
+          const fsSrc = `precision mediump float; varying vec2 v; uniform sampler2D t; void main(){ gl_FragColor=texture2D(t,v); }`;
+          const compile = (type, src) => {
+            const s = gl.createShader(type);
+            gl.shaderSource(s, src);
+            gl.compileShader(s);
+            return s;
+          };
+          const prog = gl.createProgram();
+          gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+          gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+          gl.linkProgram(prog);
+          gl.useProgram(prog);
+
+          const buf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+          const loc = gl.getAttribLocation(prog, 'p');
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+          const tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+
+          gl.viewport(0, 0, targetW, targetH);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          const blob = await canvasToBlob(canvas, 'image/png', 1);
+          gl.deleteTexture(tex);
+          gl.deleteBuffer(buf);
+          gl.deleteProgram(prog);
+          return blob;
+        } catch (_) {
+          const c = document.createElement('canvas');
+          c.width = targetW;
+          c.height = targetH;
+          const ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          return canvasToBlob(c, 'image/png', 1);
+        }
+      }
+
+      // Main-thread Canvas fallback encoder (only used if OffscreenCanvas isn't available in Worker)
+      async function fallbackEncodeFormat(img, fmt, quality = 0.92, scale = 1, fixedDim = null) {
+        const w = fixedDim || Math.max(1, Math.round(img.naturalWidth * scale));
+        const h = fixedDim || Math.max(1, Math.round(img.naturalHeight * scale));
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d', { willReadFrequently: fmt === 'bmp' });
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        if (fmt === 'jpg' || fmt === 'bmp') {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+        }
+        if (fixedDim) {
+          const r = Math.min(fixedDim / img.naturalWidth, fixedDim / img.naturalHeight);
+          const dw = img.naturalWidth * r, dh = img.naturalHeight * r;
+          ctx.drawImage(img, (fixedDim - dw) / 2, (fixedDim - dh) / 2, dw, dh);
+        } else {
+          ctx.drawImage(img, 0, 0, w, h);
+        }
+
+        if (fmt === 'bmp') {
+          const rgba = ctx.getImageData(0, 0, w, h).data;
+          const { buffer } = await runWorkerTask('encodeBmp', { buffer: rgba.buffer, width: w, height: h }, [rgba.buffer]);
+          return new Blob([buffer], { type: 'image/bmp' });
+        }
+        if (fmt === 'ico') {
+          const pngBlob = await canvasToBlob(c, 'image/png', 1);
+          const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+          const buf = new ArrayBuffer(22 + pngBytes.length);
+          const v = new DataView(buf);
+          v.setUint16(2, 1, true); v.setUint16(4, 1, true);
+          v.setUint8(6, w >= 256 ? 0 : w); v.setUint8(7, w >= 256 ? 0 : w);
+          v.setUint16(10, 1, true); v.setUint16(12, 32, true);
+          v.setUint32(14, pngBytes.length, true); v.setUint32(18, 22, true);
+          new Uint8Array(buf, 22).set(pngBytes);
+          return new Blob([buf], { type: 'image/x-icon' });
+        }
+        const mime = fmt === 'jpg' ? 'image/jpeg' : fmt === 'webp' ? 'image/webp' : 'image/png';
+        return canvasToBlob(c, mime, quality);
+      }
+
+      const triggerDownload = (result) => {
+        if (!result?.url) return;
+        const a = document.createElement('a');
+        a.href = result.url;
+        a.download = result.filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        haptic('success');
+      };
+
+      // =========================================================================
+      // 5. Quota Gate + Upload & Preview Handling
+      // =========================================================================
+      function isGateLocked() {
+        return !gate.unlocked && gate.used >= FREE_IMAGE_LIMIT;
+      }
+
+      function updateQuotaUI() {
+        if (gate.unlocked) {
+          els.quotaStatusText.textContent = 'Unlocked · @emotch';
+        } else {
+          const left = Math.max(0, FREE_IMAGE_LIMIT - gate.used);
+          els.quotaStatusText.textContent = `${left} free left`;
+        }
+      }
+
+      function showChannelGate() {
+        els.dropzone.classList.add('hidden');
+        els.studioActive.classList.add('hidden');
+        els.channelGate.classList.remove('hidden');
+        els.gateHint.classList.add('hidden');
+        haptic('error');
+      }
+
+      function markCurrentImageUsed() {
+        if (state.currentImageCounted || gate.unlocked) return;
+        state.currentImageCounted = true;
+        gate.used += 1;
+        saveGateState();
+        updateQuotaUI();
+      }
+
+      function openFilePickerIfAllowed() {
+        if (isGateLocked()) {
+          showChannelGate();
+          return;
+        }
+        els.fileInput.click();
+      }
+
+      els.joinChannelLink.addEventListener('click', (e) => {
+        joinLinkTapped = true;
+        els.gateHint.classList.add('hidden');
+        if (tg && typeof tg.openTelegramLink === 'function') {
+          e.preventDefault();
+          tg.openTelegramLink(CHANNEL_URL);
+        }
+      });
+
+      els.verifyJoinBtn.addEventListener('click', () => {
+        if (!joinLinkTapped) {
+          els.gateHint.classList.remove('hidden');
+          haptic('error');
+          return;
+        }
+        gate.unlocked = true;
+        saveGateState();
+        updateQuotaUI();
+        els.channelGate.classList.add('hidden');
+        if (state.originalImage) {
+          els.studioActive.classList.remove('hidden');
+        } else {
+          els.dropzone.classList.remove('hidden');
+        }
+        haptic('success');
+      });
+
+      updateQuotaUI();
+      if (isGateLocked()) {
+        showChannelGate();
+      }
+
+      function loadImageFile(file) {
+        if (!file || !file.type.startsWith('image/')) return;
+        if (isGateLocked()) {
+          showChannelGate();
+          return;
+        }
+        clearAllResults();
+        if (state.originalUrl) URL.revokeObjectURL(state.originalUrl);
+
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          state.file = file;
+          state.originalUrl = url;
+          state.originalImage = img;
+          state.currentImageCounted = false;
+          state.previewMode = 'result';
+
+          markCurrentImageUsed();
+
+          els.fileNameLabel.textContent = file.name;
+          els.fileDimsLabel.textContent = `${img.naturalWidth} × ${img.naturalHeight} px`;
+          els.fileSizeLabel.textContent = formatBytes(file.size);
+          els.compOrigSize.textContent = formatBytes(file.size);
+
+          const origKb = Math.max(20, Math.round(file.size / 1024));
+          els.targetUnitSelect.value = 'KB';
+          els.targetSizeInput.value = String(Math.min(500, Math.max(25, Math.round(origKb * 0.4))));
+
+          els.channelGate.classList.add('hidden');
+          els.dropzone.classList.add('hidden');
+          els.studioActive.classList.remove('hidden');
+
+          haptic('light');
+          prewarmBgLibrary();
+          runActiveToolAuto();
+          syncPreview();
+        };
+        img.onerror = () => URL.revokeObjectURL(url);
+        img.src = url;
+      }
+
+      function resetApp() {
+        clearAllResults();
+        if (state.originalUrl) URL.revokeObjectURL(state.originalUrl);
+        state.file = state.originalUrl = state.originalImage = null;
+        state.currentImageCounted = false;
+        els.fileInput.value = '';
+        els.studioActive.classList.add('hidden');
+        if (isGateLocked()) {
+          showChannelGate();
+        } else {
+          els.dropzone.classList.remove('hidden');
+          haptic('light');
+        }
+      }
+
+      function syncPreview() {
+        if (!state.originalImage) return;
+        const res = state.results[state.activeTab];
+        const showToggle = Boolean(res && res.previewable !== false);
+
+        els.previewModeBar.classList.toggle('hidden', !showToggle);
+        els.previewModeBar.classList.toggle('flex', showToggle);
+
+        if (showToggle && state.previewMode === 'result') {
+          els.previewImg.src = res.url;
+          els.viewResultBtn.className = 'flex-1 min-h-[38px] rounded-lg text-xs font-bold bg-[#0a0a0a] text-white transition-colors whitespace-nowrap';
+          els.viewOriginalBtn.className = 'flex-1 min-h-[38px] rounded-lg text-xs font-semibold text-neutral-600 hover:text-[#0a0a0a] transition-colors whitespace-nowrap';
+        } else {
+          els.previewImg.src = state.originalUrl;
+          els.viewOriginalBtn.className = 'flex-1 min-h-[38px] rounded-lg text-xs font-bold bg-[#0a0a0a] text-white transition-colors whitespace-nowrap';
+          els.viewResultBtn.className = 'flex-1 min-h-[38px] rounded-lg text-xs font-semibold text-neutral-600 hover:text-[#0a0a0a] transition-colors whitespace-nowrap';
+        }
+      }
+
+      els.dropzone.addEventListener('click', openFilePickerIfAllowed);
+      els.dropzone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFilePickerIfAllowed(); }
+      });
+      els.dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        els.dropzone.classList.add('border-black', 'bg-neutral-50');
+      });
+      els.dropzone.addEventListener('dragleave', () => els.dropzone.classList.remove('border-black', 'bg-neutral-50'));
+      els.dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        els.dropzone.classList.remove('border-black', 'bg-neutral-50');
+        const file = e.dataTransfer?.files[0];
+        if (file) loadImageFile(file);
+      });
+      els.fileInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (file) loadImageFile(file);
+      });
+      els.changeImageBtn.addEventListener('click', openFilePickerIfAllowed);
+      els.clearImageBtn.addEventListener('click', resetApp);
+      els.viewResultBtn.addEventListener('click', () => { state.previewMode = 'result'; syncPreview(); });
+      els.viewOriginalBtn.addEventListener('click', () => { state.previewMode = 'original'; syncPreview(); });
+
+      // =========================================================================
+      // 6. Tab Switching (Before & After Upload)
+      // =========================================================================
+      const dropzoneHelperCopy = {
+        bg: 'Upload a photo to remove background cleanly · PNG, JPG, WEBP, BMP',
+        compress: 'Upload a photo to compress to your exact KB/MB size · PNG, JPG, WEBP, BMP',
+        convert: 'Upload a photo to convert to PNG, JPG, WEBP, BMP, or ICO',
+      };
+
+      function switchTab(toolKey) {
+        state.activeTab = toolKey;
+        state.previewMode = 'result';
+        els.tabs.forEach((tab) => {
+          const active = tab.dataset.tool === toolKey;
+          tab.setAttribute('aria-selected', String(active));
+          tab.className = active
+            ? 'tool-tab min-h-[44px] px-2 rounded-lg text-xs sm:text-sm font-bold bg-[#ffe047] text-[#0a0a0a] shadow-sm transition-colors whitespace-nowrap truncate'
+            : 'tool-tab min-h-[44px] px-2 rounded-lg text-xs sm:text-sm font-semibold text-neutral-600 hover:text-[#0a0a0a] transition-colors whitespace-nowrap truncate';
+        });
+        els.dropzoneHelper.textContent = dropzoneHelperCopy[toolKey] || dropzoneHelperCopy.bg;
+        Object.entries(els.panels).forEach(([k, p]) => p.classList.toggle('hidden', k !== toolKey));
+        haptic('light');
+        if (state.originalImage) {
+          runActiveToolAuto();
+          syncPreview();
+        }
+      }
+
+      els.tabs.forEach((tab) => tab.addEventListener('click', () => switchTab(tab.dataset.tool)));
+
+      function runActiveToolAuto() {
+        if (!state.originalImage) return;
+        if (state.activeTab === 'bg' && !state.results.bg && !state.isRemovingBg) runBackgroundRemoval();
+        else if (state.activeTab === 'compress' && !state.results.compress) runExactSizeCompression();
+        else if (state.activeTab === 'convert' && !state.results.convert) runConversion();
+      }
+
+      // =========================================================================
+      // 7. Tool 1: AI Background Remover (WebGPU/WASM Worker + Off-Thread Cleanup)
+      // =========================================================================
+      let bgModulePromise = null;
+      let preloadStarted = false;
+      let cachedGpuSupport = null;
+
+      async function detectRealWebGpu() {
+        if (cachedGpuSupport !== null) return cachedGpuSupport;
+        try {
+          const adapter = await navigator.gpu?.requestAdapter();
+          cachedGpuSupport = Boolean(adapter);
+        } catch (_) {
+          cachedGpuSupport = false;
+        }
+        return cachedGpuSupport;
+      }
+
+      function loadBgRemovalModule() {
+        if (bgModulePromise) return bgModulePromise;
+        bgModulePromise = (async () => {
+          const urls = [
+            'https://esm.sh/@imgly/background-removal@1.7.0',
+            'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm',
+            'https://esm.sh/@imgly/background-removal@1.5.5',
+          ];
+          let lastErr = null;
+          for (const url of urls) {
+            try {
+              const mod = await import(/* @vite-ignore */ url);
+              if (typeof mod.removeBackground === 'function') return mod;
+              if (typeof mod.default === 'function') return { removeBackground: mod.default, preload: mod.preload };
+            } catch (err) {
+              lastErr = err;
+            }
+          }
+          bgModulePromise = null;
+          throw lastErr || new Error('Failed to load background removal library');
+        })();
+        return bgModulePromise;
+      }
+
+      function prewarmBgLibrary() {
+        if (preloadStarted) return;
+        preloadStarted = true;
+        Promise.all([loadBgRemovalModule(), detectRealWebGpu()])
+          .then(([mod, hasGpu]) => {
+            mod.preload?.({
+              model: state.bgMode === 'fast' ? 'isnet_quint8' : 'isnet_fp16',
+              device: hasGpu ? 'gpu' : 'cpu',
+              proxyToWorker: true,
+            }).catch(() => {});
+          })
+          .catch(() => {});
+      }
+
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(prewarmBgLibrary, { timeout: 1000 });
+      } else {
+        setTimeout(prewarmBgLibrary, 500);
+      }
+
+      els.bgModeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.bgMode = btn.dataset.bgMode;
+          els.bgModeBtns.forEach((b) => {
+            const active = b.dataset.bgMode === state.bgMode;
+            b.className = active
+              ? 'bg-mode-btn min-h-[34px] px-2.5 rounded-lg text-xs font-bold bg-[#0a0a0a] text-white transition-colors whitespace-nowrap'
+              : 'bg-mode-btn min-h-[34px] px-2.5 rounded-lg text-xs font-semibold text-neutral-600 hover:text-[#0a0a0a] transition-colors whitespace-nowrap';
+          });
+          haptic('light');
+          if (state.originalImage && state.activeTab === 'bg') runBackgroundRemoval();
+        });
+      });
+
+      async function refineCutoutInWorker(rawBlob) {
+        try {
+          const res = await runWorkerTask('refineCutout', { blob: rawBlob });
+          if (res.blob) return res.blob;
+        } catch (_) {
+          // Fallback if OffscreenCanvas isn't supported in Worker: decode once, process pixels in Worker
+          const bmpUrl = URL.createObjectURL(rawBlob);
+          try {
+            const img = await new Promise((resolve, reject) => {
+              const i = new Image();
+              i.onload = () => resolve(i);
+              i.onerror = reject;
+              i.src = bmpUrl;
+            });
+            const c = document.createElement('canvas');
+            c.width = img.naturalWidth;
+            c.height = img.naturalHeight;
+            const ctx = c.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0);
+            const imgData = ctx.getImageData(0, 0, c.width, c.height);
+            const { buffer } = await runWorkerTask(
+              'refineCutout',
+              { buffer: imgData.data.buffer, width: c.width, height: c.height },
+              [imgData.data.buffer]
+            );
+            ctx.putImageData(new ImageData(new Uint8ClampedArray(buffer), c.width, c.height), 0, 0);
+            return await canvasToBlob(c, 'image/png', 1);
+          } finally {
+            URL.revokeObjectURL(bmpUrl);
+          }
+        }
+        return rawBlob;
+      }
+
+      async function runBackgroundRemoval() {
+        if (!state.file || !state.originalImage || state.isRemovingBg) return;
+
+        state.isRemovingBg = true;
+        els.runBgBtn.disabled = true;
+        els.runBgBtn.classList.add('opacity-70', 'cursor-not-allowed');
+        els.runBgBtnLabel.textContent = 'Processing Cutout...';
+        els.bgErrorBox.classList.add('hidden');
+        els.bgDownloadRow.classList.add('hidden');
+        els.bgProgressBox.classList.remove('hidden');
+        els.bgStatusText.textContent = 'Initializing GPU / WASM Worker...';
+        els.bgProgressPct.textContent = '0%';
+        els.bgProgressBar.style.width = '0%';
+
+        try {
+          const [mod, hasGpu] = await Promise.all([loadBgRemovalModule(), detectRealWebGpu()]);
+          const isFast = state.bgMode === 'fast';
+          const maxEdge = isFast ? 1280 : 1800;
+
+          let inputSource = state.file;
+          const maxDim = Math.max(state.originalImage.naturalWidth, state.originalImage.naturalHeight);
+          if (maxDim > maxEdge) {
+            const s = maxEdge / maxDim;
+            inputSource = await gpuResizeToPngBlob(
+              state.originalImage,
+              Math.round(state.originalImage.naturalWidth * s),
+              Math.round(state.originalImage.naturalHeight * s)
+            );
+          }
+
+          const config = {
+            model: isFast ? 'isnet_quint8' : 'isnet_fp16',
+            device: hasGpu ? 'gpu' : 'cpu',
+            proxyToWorker: true,
+            output: { format: 'image/png', quality: 1, type: 'foreground' },
+            progress: (key, current, total) => {
+              const pct = total > 0 ? Math.min(94, Math.round((current / total) * 94)) : 0;
+              els.bgStatusText.textContent = String(key).toLowerCase().includes('fetch')
+                ? 'Loading AI model (cached after 1st run)...'
+                : 'Segmenting in background thread...';
+              els.bgProgressPct.textContent = `${pct}%`;
+              els.bgProgressBar.style.width = `${pct}%`;
+            },
+          };
+
+          let rawBlob;
+          try {
+            rawBlob = await mod.removeBackground(inputSource, config);
+          } catch (gpuErr) {
+            if (config.device === 'gpu') {
+              config.device = 'cpu';
+              rawBlob = await mod.removeBackground(inputSource, config);
+            } else {
+              throw gpuErr;
+            }
+          }
+
+          els.bgStatusText.textContent = 'Refining edges & colors in Worker...';
+          els.bgProgressPct.textContent = '98%';
+          els.bgProgressBar.style.width = '98%';
+
+          const outputBlob = await refineCutoutInWorker(rawBlob);
+
+          revokeResult('bg');
+          state.results.bg = {
+            blob: outputBlob,
+            url: URL.createObjectURL(outputBlob),
+            filename: `${getBaseName(state.file.name)}-nobg.png`,
+            previewable: true,
+          };
+          state.previewMode = 'result';
+
+          els.bgProgressBox.classList.add('hidden');
+          els.bgOutputSize.textContent = formatBytes(outputBlob.size);
+          els.bgDownloadRow.classList.remove('hidden');
+          els.runBgBtnLabel.textContent = 'Re-run Background Remover';
+
+          haptic('success');
+          syncPreview();
+        } catch (err) {
+          console.error('BG removal failed:', err);
+          els.bgProgressBox.classList.add('hidden');
+          els.bgErrorBox.textContent = 'Background removal failed. Please check your internet connection for the initial model download and try again.';
+          els.bgErrorBox.classList.remove('hidden');
+          els.runBgBtnLabel.textContent = 'Retry Background Remover';
+          haptic('error');
+        } finally {
+          state.isRemovingBg = false;
+          els.runBgBtn.disabled = false;
+          els.runBgBtn.classList.remove('opacity-70', 'cursor-not-allowed');
+        }
+      }
+
+      els.runBgBtn.addEventListener('click', runBackgroundRemoval);
+      els.bgDownloadBtn.addEventListener('click', () => triggerDownload(state.results.bg));
+
+      // =========================================================================
+      // 8. Tool 2: Exact Target-Size Compressor (Runs in Web Worker)
+      // =========================================================================
+      let compDebounce = null;
+      let compJobId = 0;
+
+      async function runExactSizeCompression() {
+        if (!state.originalImage || !state.file) return;
+        const jobId = ++compJobId;
+
+        const rawVal = parseFloat(els.targetSizeInput.value);
+        const unit = els.targetUnitSelect.value;
+        const fmt = state.compFormat;
+        const targetBytes =
+          Number.isFinite(rawVal) && rawVal > 0
+            ? Math.max(2048, Math.round(rawVal * (unit === 'MB' ? 1048576 : 1024)))
+            : Math.round(state.file.size * 0.5);
+
+        els.compNewSize.textContent = 'Compressing...';
+
+        try {
+          let bestBlob = null;
+          try {
+            const res = await runWorkerTask('compress', { file: state.file, fmt, targetBytes });
+            bestBlob = res.blob;
+          } catch (_) {
+            // Fallback for older WebViews lacking OffscreenCanvas in Workers
+            if (fmt === 'jpg' || fmt === 'webp') {
+              let scale = 1.0;
+              for (let step = 0; step < 6; step++) {
+                let lo = 0.08, hi = 0.96, under = null, smallest = null;
+                for (let i = 0; i < 7; i++) {
+                  if (jobId !== compJobId) return;
+                  const mid = (lo + hi) / 2;
+                  const b = await fallbackEncodeFormat(state.originalImage, fmt, mid, scale);
+                  if (!smallest || b.size < smallest.size) smallest = b;
+                  if (b.size <= targetBytes) { under = b; lo = mid; } else hi = mid;
+                }
+                if (under) { bestBlob = under; break; }
+                bestBlob = smallest;
+                scale *= 0.78;
+              }
+            } else if (fmt === 'ico') {
+              for (let dim = 256; dim >= 32; dim = Math.floor(dim * 0.75)) {
+                if (jobId !== compJobId) return;
+                bestBlob = await fallbackEncodeFormat(state.originalImage, 'ico', 1, 1, dim);
+                if (bestBlob.size <= targetBytes) break;
+              }
+            } else {
+              const full = await fallbackEncodeFormat(state.originalImage, fmt, 1, 1);
+              if (full.size <= targetBytes) bestBlob = full;
+              else {
+                let lo = 0.08, hi = 1.0, under = null, smallest = full;
+                for (let i = 0; i < 7; i++) {
+                  if (jobId !== compJobId) return;
+                  const mid = (lo + hi) / 2;
+                  const b = await fallbackEncodeFormat(state.originalImage, fmt, 1, mid);
+                  if (b.size < smallest.size) smallest = b;
+                  if (b.size <= targetBytes) { under = b; lo = mid; } else hi = mid;
+                }
+                bestBlob = under || smallest;
+              }
+            }
+          }
+
+          if (jobId !== compJobId || !bestBlob) return;
+
+          revokeResult('compress');
+          state.results.compress = {
+            blob: bestBlob,
+            url: URL.createObjectURL(bestBlob),
+            filename: `${getBaseName(state.file.name)}-${rawVal || 'compressed'}${unit.toLowerCase()}.${fmt}`,
+            previewable: fmt !== 'ico',
+          };
+
+          els.compOrigSize.textContent = formatBytes(state.file.size);
+          els.compNewSize.textContent = formatBytes(bestBlob.size);
+          if (state.activeTab === 'compress') syncPreview();
+        } catch (err) {
+          console.error('Compression error:', err);
+          els.compNewSize.textContent = 'Error';
+        }
+      }
+
+      els.targetSizeInput.addEventListener('input', () => {
+        clearTimeout(compDebounce);
+        compDebounce = setTimeout(runExactSizeCompression, 160);
+      });
+      els.targetUnitSelect.addEventListener('change', () => { haptic('light'); runExactSizeCompression(); });
+      els.compFmtBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.compFormat = btn.dataset.compFmt;
+          els.compFmtBtns.forEach((b) => {
+            const active = b.dataset.compFmt === state.compFormat;
+            b.className = active
+              ? 'comp-fmt-btn min-h-[42px] rounded-xl bg-[#0a0a0a] text-white text-xs font-display font-bold transition-colors'
+              : 'comp-fmt-btn min-h-[42px] rounded-xl bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100 text-xs font-display font-semibold transition-colors';
+          });
+          haptic('light');
+          runExactSizeCompression();
+        });
+      });
+      els.compDownloadBtn.addEventListener('click', () => triggerDownload(state.results.compress));
+
+      // =========================================================================
+      // 9. Tool 3: Format Converter (Runs in Web Worker)
+      // =========================================================================
+      async function runConversion() {
+        if (!state.originalImage || !state.file) return;
+        const fmt = state.convertFormat;
+        try {
+          let blob;
+          try {
+            const res = await runWorkerTask('convert', { file: state.file, fmt });
+            blob = res.blob;
+          } catch (_) {
+            blob = await fallbackEncodeFormat(state.originalImage, fmt, 0.92, 1, fmt === 'ico' ? 256 : null);
+          }
+
+          revokeResult('convert');
+          state.results.convert = {
+            blob,
+            url: URL.createObjectURL(blob),
+            filename: `${getBaseName(state.file.name)}.${fmt}`,
+            previewable: fmt !== 'ico',
+          };
+
+          els.convertSummaryLabel.textContent = `Ready as ${fmt.toUpperCase()}`;
+          els.convertOutputSize.textContent = formatBytes(blob.size);
+          els.convertDownloadLabel.textContent = `Download ${fmt.toUpperCase()}`;
+          if (state.activeTab === 'convert') syncPreview();
+        } catch (err) {
+          console.error('Conversion error:', err);
+        }
+      }
+
+      els.convertFmtBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.convertFormat = btn.dataset.convertFmt;
+          els.convertFmtBtns.forEach((b) => {
+            const active = b.dataset.convertFmt === state.convertFormat;
+            b.className = active
+              ? 'convert-fmt-btn min-h-[44px] rounded-xl bg-[#0a0a0a] text-white text-xs font-display font-bold transition-colors'
+              : 'convert-fmt-btn min-h-[44px] rounded-xl bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100 text-xs font-display font-semibold transition-colors';
+          });
+          haptic('light');
+          runConversion();
+        });
+      });
+      els.convertDownloadBtn.addEventListener('click', () => triggerDownload(state.results.convert));
+
+      // =========================================================================
+      // 10. Auto-Scrolling Banner Carousel (Touch & Hover Pause)
+      // =========================================================================
+      Array.from(els.bannerTrack.children).forEach((card) => {
+        const clone = card.cloneNode(true);
+        clone.setAttribute('aria-hidden', 'true');
+        clone.setAttribute('tabindex', '-1');
+        els.bannerTrack.appendChild(clone);
+      });
+
+      let resumeTimer = null;
+      const pauseMarquee = () => { clearTimeout(resumeTimer); els.bannerMarquee.classList.add('is-paused'); };
+      const scheduleResumeMarquee = () => {
+        clearTimeout(resumeTimer);
+        resumeTimer = setTimeout(() => els.bannerMarquee.classList.remove('is-paused'), 650);
+      };
+
+      els.bannerMarquee.addEventListener('touchstart', pauseMarquee, { passive: true });
+      els.bannerMarquee.addEventListener('touchend', scheduleResumeMarquee, { passive: true });
+      els.bannerMarquee.addEventListener('touchcancel', scheduleResumeMarquee, { passive: true });
+      els.bannerMarquee.addEventListener('pointerdown', pauseMarquee, { passive: true });
+      els.bannerMarquee.addEventListener('pointerup', scheduleResumeMarquee, { passive: true });
+    </script>
+  </body>
+</html>

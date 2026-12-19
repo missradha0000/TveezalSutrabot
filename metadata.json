@@ -1,0 +1,6 @@
+{
+  "name": "Tveezal Sutra",
+  "description": "100% private, client-side Telegram Mini App image studio for AI background removal, smart compression, and format conversion.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
